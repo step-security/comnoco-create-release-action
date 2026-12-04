@@ -1,19 +1,56 @@
-jest.mock('@actions/core');
-jest.mock('@actions/github');
-jest.mock('axios');
+import {
+  jest,
+  describe,
+  test,
+  expect,
+  beforeAll,
+  beforeEach,
+} from '@jest/globals';
 
-jest.mock('fs', () => ({
-  existsSync: jest.fn().mockReturnValue(false),
-  readFileSync: jest.fn(),
-  promises: {
-    access: jest.fn(),
+jest.unstable_mockModule('@actions/core', () => ({
+  getInput: jest.fn(),
+  setOutput: jest.fn(),
+  setFailed: jest.fn(),
+  info: jest.fn(),
+  error: jest.fn(),
+}));
+
+jest.unstable_mockModule('@actions/github', () => ({
+  getOctokit: jest.fn(),
+  context: {
+    repo: { owner: 'owner', repo: 'repo' },
+    sha: 'sha',
   },
 }));
 
-const core = require('@actions/core');
-const { getOctokit, context } = require('@actions/github');
-const fs = require('fs');
-const run = require('../src/create-release.js');
+jest.unstable_mockModule('axios', () => ({
+  default: {
+    post: jest.fn().mockResolvedValue({}),
+    isAxiosError: jest.fn().mockReturnValue(false),
+  },
+}));
+
+jest.unstable_mockModule('fs', () => {
+  const mockFs = {
+    existsSync: jest.fn().mockReturnValue(false),
+    readFileSync: jest.fn(),
+    promises: { access: jest.fn() },
+  };
+  return { default: mockFs };
+});
+
+let core, getOctokit, context, fs, run;
+
+beforeAll(async () => {
+  core = await import('@actions/core');
+  const githubMod = await import('@actions/github');
+  getOctokit = githubMod.getOctokit;
+  context = githubMod.context;
+  const fsMod = await import('fs');
+  fs = fsMod.default;
+  const runMod = await import('../src/create-release.js');
+  run = runMod.default;
+});
 
 /* eslint-disable no-undef */
 describe('Create Release', () => {
@@ -46,8 +83,8 @@ describe('Create Release', () => {
   });
 
   test('Create release endpoint is called', async () => {
-    core.getInput = jest
-      .fn()
+    core.getInput
+      .mockReset()
       .mockReturnValueOnce('refs/tags/v1.0.0')
       .mockReturnValueOnce('myRelease')
       .mockReturnValueOnce('myBody')
@@ -69,8 +106,8 @@ describe('Create Release', () => {
   });
 
   test('Draft release is created', async () => {
-    core.getInput = jest
-      .fn()
+    core.getInput
+      .mockReset()
       .mockReturnValueOnce('refs/tags/v1.0.0')
       .mockReturnValueOnce('myRelease')
       .mockReturnValueOnce('myBody')
@@ -92,8 +129,8 @@ describe('Create Release', () => {
   });
 
   test('Pre-release release is created', async () => {
-    core.getInput = jest
-      .fn()
+    core.getInput
+      .mockReset()
       .mockReturnValueOnce('refs/tags/v1.0.0')
       .mockReturnValueOnce('myRelease')
       .mockReturnValueOnce('myBody')
@@ -115,8 +152,8 @@ describe('Create Release', () => {
   });
 
   test('Release with empty body is created', async () => {
-    core.getInput = jest
-      .fn()
+    core.getInput
+      .mockReset()
       .mockReturnValueOnce('refs/tags/v1.0.0')
       .mockReturnValueOnce('myRelease')
       .mockReturnValueOnce('') // <-- The default value for body in action.yml
@@ -138,8 +175,8 @@ describe('Create Release', () => {
   });
 
   test('Release body based on file', async () => {
-    core.getInput = jest
-      .fn()
+    core.getInput
+      .mockReset()
       .mockReturnValueOnce('refs/tags/v1.0.0')
       .mockReturnValueOnce('myRelease')
       .mockReturnValueOnce('') // <-- The default value for body in action.yml
@@ -169,15 +206,15 @@ describe('Create Release', () => {
   });
 
   test('Outputs are set', async () => {
-    core.getInput = jest
-      .fn()
+    core.getInput
+      .mockReset()
       .mockReturnValueOnce('refs/tags/v1.0.0')
       .mockReturnValueOnce('myRelease')
       .mockReturnValueOnce('myBody')
       .mockReturnValueOnce('false')
       .mockReturnValueOnce('false');
 
-    core.setOutput = jest.fn();
+    core.setOutput.mockClear();
 
     await run();
 
@@ -191,8 +228,8 @@ describe('Create Release', () => {
   });
 
   test('Action fails elegantly', async () => {
-    core.getInput = jest
-      .fn()
+    core.getInput
+      .mockReset()
       .mockReturnValueOnce('refs/tags/v1.0.0')
       .mockReturnValueOnce('myRelease')
       .mockReturnValueOnce('myBody')
@@ -204,9 +241,8 @@ describe('Create Release', () => {
       throw new Error('Error creating release');
     });
 
-    core.setOutput = jest.fn();
-
-    core.setFailed = jest.fn();
+    core.setOutput.mockClear();
+    core.setFailed.mockClear();
 
     await run();
 

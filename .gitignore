@@ -62,6 +62,10 @@ typings/
 # Yarn Integrity file
 .yarn-integrity
 
+# Yarn Berry
+.yarn/install-state.gz
+.yarn/cache
+
 # dotenv environment variables file
 .env
 .env.test

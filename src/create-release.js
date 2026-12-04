@@ -1,7 +1,7 @@
-const core = require('@actions/core');
-const { getOctokit, context } = require('@actions/github');
-const fs = require('fs');
-const axios = require('axios');
+import * as core from '@actions/core';
+import { getOctokit, context } from '@actions/github';
+import fs from 'fs';
+import axios from 'axios';
 
 /* istanbul ignore next */
 async function validateSubscription() {
@@ -111,4 +111,4 @@ async function run() {
   }
 }
 
-module.exports = run;
+export default run;
